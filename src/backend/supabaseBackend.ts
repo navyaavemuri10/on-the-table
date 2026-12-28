@@ -1,0 +1,44 @@
+import * as api from '../lib/api';
+import { ensureSignedIn, supabase } from '../lib/supabase';
+import type { Backend } from './types';
+
+export function supabaseBackend(): Backend {
+  const c = supabase!;
+  return {
+    kind: 'supabase',
+    async preview(slug) {
+      const { data, error } = await c.rpc('table_preview', { p_slug: slug });
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as { table_id: string; name: string; host_first_name: string; first_name: string | null; last_name: string | null; initials: string | null; join_order: number | null }[];
+      if (!rows.length) return null;
+      return {
+        tableId: rows[0].table_id,
+        name: rows[0].name,
+        hostFirstName: rows[0].host_first_name,
+        guests: rows.filter((r) => r.initials).map((r) => ({ firstName: r.first_name!, lastName: r.last_name!, initials: r.initials!, joinOrder: r.join_order! })),
+      };
+    },
+    async createTable(name, first, last) {
+      const r = await api.createTable(name, first, last);
+      return { tableId: r.table_id, slug: r.slug, guestId: r.guest_id };
+    },
+    async joinTable(slug, first, last) {
+      const r = await api.joinTable(slug, first, last);
+      return { tableId: r.table_id, guestId: r.guest_id };
+    },
+    async findMe(slug) {
+      const user = await ensureSignedIn();
+      const { data: t } = await c.from('tables').select('id').eq('slug', slug).maybeSingle();
+      if (!t) return null;
+      const { data: g } = await c.from('guests').select('id').eq('table_id', t.id).eq('user_id', user.id).maybeSingle();
+      return g ? { tableId: t.id, guestId: g.id } : null;
+    },
+    load: api.loadTable,
+    subscribe: api.subscribe,
+    async addDish(tableId, me, name, cents) { await api.addDish(tableId, me, name, cents); },
+    async plusOne(tableId, dishId, me) { await api.plusOne(tableId, dishId, me); },
+    joinUnit: api.joinUnit,
+    leaveDish: api.leaveDish,
+    editDish: api.editDish,
+  };
+}

@@ -1,0 +1,16 @@
+# Supabase pauses free projects after 7 quiet days.
+# This pings the API every 3 days so a recruiter never opens a paused app.
+# Add SUPABASE_URL and SUPABASE_ANON_KEY under repo Settings > Secrets and variables > Actions.
+name: Keep Supabase awake
+on:
+  schedule:
+    - cron: '23 16 */3 * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS "${{ secrets.SUPABASE_URL }}/rest/v1/tables?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" -o /dev/null
