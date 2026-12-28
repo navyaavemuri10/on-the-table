@@ -40,5 +40,21 @@ export function supabaseBackend(): Backend {
     joinUnit: api.joinUnit,
     leaveDish: api.leaveDish,
     editDish: api.editDish,
+    setPhase: api.setPhase,
+    saveReceipt: api.saveTypedReceipt,
+    async claimLine(tableId, lineId, me) {
+      const { data, error } = await c.from('receipt_lines').select('*').eq('id', lineId).single();
+      if (error) throw new Error(error.message);
+      await api.claimReceiptLine(tableId, lineId, me, data.name, data.unit_price_cents, data.quantity);
+    },
+    ignoreLine: api.ignoreReceiptLine,
+    setPayMode: api.setPayMode,
+    setPayer: api.setPayer,
+    addCrown: api.addCrown,
+    removeCrown: api.removeCrown,
+    payBack: api.payBack,
+    setTip: api.setTip,
+    reveal: api.reveal,
+    reopen: api.reopen,
   };
 }

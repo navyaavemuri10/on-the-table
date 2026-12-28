@@ -43,6 +43,11 @@ export function engineCharges(s: TableState): Charges {
 /** Null until every guest is on a card and every crown has a tip. */
 export function engineCards(s: TableState): Card[] | null {
   if (s.cards.length === 0) return null;
+  // One person pays: everyone is on the one card, no picks needed.
+  if (s.table.pay_mode === 'one') {
+    if (s.cards.length !== 1 || s.cards[0].tip_bps === null) return null;
+    return [{ crownId: s.cards[0].crown_guest_id, tipBps: s.cards[0].tip_bps, memberIds: s.guests.map((g) => g.id) }];
+  }
   const cards = s.cards.map((c) => ({
     crownId: c.crown_guest_id,
     tipBps: c.tip_bps,

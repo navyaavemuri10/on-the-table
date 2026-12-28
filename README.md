@@ -30,7 +30,7 @@ git push -u origin main
 ### 2. Supabase
 1. Create a free project at supabase.com.
 2. **Authentication > Sign In / Providers**: turn on **Allow anonymous sign-ins**.
-3. **SQL Editor**: paste `supabase/migrations/0001_init.sql` and run it, then do the same with `0002_preview.sql`.
+3. **SQL Editor**: run each file in `supabase/migrations/` in order: `0001_init.sql`, `0002_preview.sql`, `0003_check_time.sql`.
 4. **Project Settings > API**: copy the Project URL and the `anon` public key.
 
 ### 3. Cloudflare Pages
@@ -62,6 +62,7 @@ npm test
 1. Split engine, schema, data layer.
 2. Order time: start, share (QR and link), join, add a dish with suggestions, bubbles, tapped bubble (split, +1, edit, leave), list for the server. Live sync between phones.
 
+3. Check time with a typed receipt: "Check's here", typing the receipt (prices, missing dishes, lines nobody added, tax, service charge, discount), the receipt check (claim or ignore, gaps stated plainly), payment (one person pays or split across cards, crowns, pay-back picks, tips with a service-charge warning), and the reveal: a card-holder sees their card and who owes them, a guest sees who to pay back. Reopening the list is one tap.
+
 ## Next steps
-3. Check time with a typed receipt: match, payment, both total views.
 4. Receipt photo: a Supabase Edge Function using a Gemini API free-tier key. Typing it in stays the fallback.

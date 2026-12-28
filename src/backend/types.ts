@@ -7,6 +7,16 @@ export interface TablePreview {
   guests: { firstName: string; lastName: string; initials: string; joinOrder: number }[];
 }
 
+export interface ReceiptInput {
+  subtotalCents: number;
+  taxCents: number;
+  serviceChargeCents: number;
+  discountCents: number;
+  dishes: { dishId: string; receiptPriceCents: number; onReceipt: boolean }[];
+  /** Lines on the receipt that match no bubble. They wait for someone to claim or ignore them. */
+  extraLines: { name: string; quantity: number; unitPriceCents: number }[];
+}
+
 /** Everything the screens can do. Two implementations: Supabase (live) and local (demo, this browser only). */
 export interface Backend {
   kind: 'supabase' | 'local';
@@ -22,6 +32,21 @@ export interface Backend {
   joinUnit(tableId: string, unitId: string, me: string): Promise<void>;
   leaveDish(state: TableState, dishId: string, me: string): Promise<void>;
   editDish(dishId: string, patch: { name?: string; menu_price_cents?: number }): Promise<void>;
+  // ---------- Check time ----------
+  setPhase(tableId: string, phase: 'ordering' | 'checking'): Promise<void>;
+  /** Save a typed receipt: totals, the receipt price of each dish, and lines nobody added. */
+  saveReceipt(tableId: string, input: ReceiptInput): Promise<void>;
+  claimLine(tableId: string, lineId: string, me: string): Promise<void>;
+  ignoreLine(lineId: string): Promise<void>;
+  setPayMode(tableId: string, mode: 'one' | 'cards'): Promise<void>;
+  /** One person pays: make this guest the only crown. */
+  setPayer(tableId: string, guestId: string): Promise<void>;
+  addCrown(tableId: string, guestId: string): Promise<void>;
+  removeCrown(tableId: string, guestId: string): Promise<void>;
+  payBack(tableId: string, me: string, crownId: string): Promise<void>;
+  setTip(tableId: string, crownId: string, tipBps: number): Promise<void>;
+  reveal(tableId: string): Promise<void>;
+  reopen(tableId: string): Promise<void>;
   /** Local only: a ready-made Friday dinner where you are Maya. */
   seedDemo?(): Promise<{ slug: string }>;
 }

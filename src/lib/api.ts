@@ -128,6 +128,24 @@ export async function setReceiptPrice(dishId: string, receiptPriceCents: number 
   must(await db().from('dishes').update({ receipt_price_cents: receiptPriceCents, on_receipt: onReceipt }).eq('id', dishId));
 }
 
+/**
+ * Save a typed receipt in one go: totals, each dish's receipt price, and lines nobody added.
+ * Re-saving replaces the unclaimed lines; claimed and ignored ones stay as they are.
+ */
+export async function saveTypedReceipt(tableId: string, r: {
+  subtotalCents: number; taxCents: number; serviceChargeCents: number; discountCents: number;
+  dishes: { dishId: string; receiptPriceCents: number; onReceipt: boolean }[];
+  extraLines: { name: string; quantity: number; unitPriceCents: number }[];
+}) {
+  const c = db();
+  must(await c.from('receipts').upsert({ table_id: tableId, subtotal_cents: r.subtotalCents, tax_cents: r.taxCents, service_charge_cents: r.serviceChargeCents, discount_cents: r.discountCents, source: 'typed' }));
+  await Promise.all(r.dishes.map(async (d) => must(await c.from('dishes').update({ receipt_price_cents: d.receiptPriceCents, on_receipt: d.onReceipt }).eq('id', d.dishId))));
+  must(await c.from('receipt_lines').delete().eq('table_id', tableId).eq('status', 'unclaimed'));
+  if (r.extraLines.length) {
+    must(await c.from('receipt_lines').insert(r.extraLines.map((l) => ({ table_id: tableId, name: l.name, quantity: l.quantity, unit_price_cents: l.unitPriceCents, status: 'unclaimed' }))));
+  }
+}
+
 /** "That was me": the line becomes a dish I own. */
 export async function claimReceiptLine(tableId: string, lineId: string, myGuestId: string, name: string, unitPriceCents: number, quantity: number) {
   const c = db();
@@ -145,6 +163,13 @@ export async function ignoreReceiptLine(lineId: string) {
 
 export async function setPayMode(tableId: string, mode: 'one' | 'cards') {
   must(await db().from('tables').update({ pay_mode: mode }).eq('id', tableId));
+}
+
+/** One person pays: this guest becomes the only crown. */
+export async function setPayer(tableId: string, guestId: string) {
+  const c = db();
+  must(await c.from('cards').delete().eq('table_id', tableId).neq('crown_guest_id', guestId));
+  await addCrown(tableId, guestId);
 }
 
 /** Put a crown on a card-holder. They are on their own card. */

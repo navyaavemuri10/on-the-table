@@ -6,6 +6,8 @@ import type { GuestRow, TableState } from '../lib/types';
 import { bubbleSize, colorOf, dishViews, joinPreviewCents, parsePrice, suggestions, unitToJoin, type DishView } from '../ui/dishView';
 import { Avatar, AvatarStack, errorText, Icon, navigate, Sheet, useToast } from '../ui/kit';
 import { pack } from '../ui/pack';
+import { Check } from './Check';
+import { Totals } from './Totals';
 
 const short = (c: number) => formatCents(c);
 
@@ -15,6 +17,7 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
   const [view, setView] = useState<'bubbles' | 'list'>('bubbles');
   const [adding, setAdding] = useState(startAdding);
   const [openDish, setOpenDish] = useState<string | null>(null);
+  const [peek, setPeek] = useState(false);
   const toast = useToast();
 
   useEffect(() => backend.subscribe(tableId, setS, (e) => setErr(errorText(e))), [tableId]);
@@ -26,6 +29,11 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
 
   if (err && !s) return <main className="screen pad"><p className="word">On the Table</p><h1>Can't open this table</h1><p className="lede">{err}</p><button className="btn secondary" onClick={() => navigate('/')}>Start a new table</button></main>;
   if (!s || !result) return <main className="screen pad"><p className="muted">Loading the table…</p></main>;
+
+  // Everyone moves together: the table's phase decides the screen.
+  if (s.table.phase === 'revealed') return <Totals s={s} me={me} />;
+  if (s.table.phase === 'checking' && !peek) return <Check s={s} me={me} onShowOrder={() => setPeek(true)} />;
+  const checking = s.table.phase === 'checking';
 
   const host = byId.get(s.table.host_guest_id ?? '');
   const mine = result.guests.find((g) => g.guestId === me)?.subtotalCents ?? 0;
@@ -100,7 +108,13 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
       )}
 
       <div className="bottom fade">
-        <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />Add a dish</button>
+        {checking && <p className="check-banner"><Icon name="receipt" size={16} />Check time is on. Adding a dish still works.</p>}
+        <div className="row-10">
+          {checking
+            ? <button className="btn secondary grow-1" onClick={() => setPeek(false)}>Back to the check</button>
+            : <button className="btn secondary grow-1" disabled={views.length === 0} onClick={() => run(() => backend.setPhase(tableId, 'checking'))}><Icon name="receipt" />Check’s here</button>}
+          <button className="btn primary grow-13" onClick={() => setAdding(true)}><Icon name="plus" />Add a dish</button>
+        </div>
       </div>
 
       {adding && (

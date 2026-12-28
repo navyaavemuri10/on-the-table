@@ -97,3 +97,13 @@ export function parsePrice(input: string): number | null {
 export function bubbleSize(totalCents: number): number {
   return Math.round(Math.min(150, 52 + 12 * Math.sqrt(totalCents / 100)));
 }
+
+/** Like parsePrice, but empty or 0 is allowed (tax, service charge, discount). */
+export function parseMoney(input: string): number | null {
+  if (input.trim() === '') return 0;
+  if (/^\$?0*(\.0{0,2})?$/.test(input.trim())) return 0;
+  return parsePrice(input);
+}
+
+/** "20%" from basis points. */
+export const pct = (bps: number) => `${Number.isInteger(bps / 100) ? bps / 100 : (bps / 100).toFixed(1)}%`;

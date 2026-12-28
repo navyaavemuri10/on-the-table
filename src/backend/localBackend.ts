@@ -1,28 +1,32 @@
 // Demo mode: the same rules as the database, kept in this browser.
 // Tabs stay in sync through BroadcastChannel, so two tabs act like two phones.
 import * as demo from '../engine/demoDinner';
-import type { DishRow, GuestRow, TableRow, TableState, UnitOwnerRow, UnitRow } from '../lib/types';
+import { readiness } from '../lib/check';
+import type { CardMemberRow, CardRow, DishRow, GuestRow, ReceiptLineRow, ReceiptRow, TableRow, TableState, UnitOwnerRow, UnitRow } from '../lib/types';
 import type { Backend } from './types';
 
-interface Db { tables: TableRow[]; guests: GuestRow[]; dishes: DishRow[]; units: UnitRow[]; owners: UnitOwnerRow[] }
+interface Db {
+  tables: TableRow[]; guests: GuestRow[]; dishes: DishRow[]; units: UnitRow[]; owners: UnitOwnerRow[];
+  receipts: ReceiptRow[]; receiptLines: ReceiptLineRow[]; cards: CardRow[]; cardMembers: CardMemberRow[];
+}
 
 const KEY = 'ott-local-db';
-const empty = (): Db => ({ tables: [], guests: [], dishes: [], units: [], owners: [] });
+const empty = (): Db => ({ tables: [], guests: [], dishes: [], units: [], owners: [], receipts: [], receiptLines: [], cards: [], cardMembers: [] });
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const SEVEN_DAYS = 7 * 24 * 3600 * 1000;
 
 function read(): Db {
-  try {
-    const db = JSON.parse(localStorage.getItem(KEY) ?? '') as Db;
-    // The 7-day rule applies here too.
-    const dead = new Set(db.tables.filter((t) => Date.now() - Date.parse(t.created_at) > SEVEN_DAYS).map((t) => t.id));
-    if (!dead.size) return db;
-    const keep = <T extends { table_id: string }>(rows: T[]) => rows.filter((r) => !dead.has(r.table_id));
-    return { tables: db.tables.filter((t) => !dead.has(t.id)), guests: keep(db.guests), dishes: keep(db.dishes), units: keep(db.units), owners: keep(db.owners) };
-  } catch {
-    return empty();
-  }
+  let db: Db;
+  try { db = { ...empty(), ...(JSON.parse(localStorage.getItem(KEY) ?? '') as Partial<Db>) }; } catch { return empty(); }
+  // The 7-day rule applies here too.
+  const dead = new Set(db.tables.filter((t) => Date.now() - Date.parse(t.created_at) > SEVEN_DAYS).map((t) => t.id));
+  if (!dead.size) return db;
+  const keep = <T extends { table_id: string }>(rows: T[]) => rows.filter((r) => !dead.has(r.table_id));
+  return {
+    tables: db.tables.filter((t) => !dead.has(t.id)), guests: keep(db.guests), dishes: keep(db.dishes), units: keep(db.units), owners: keep(db.owners),
+    receipts: keep(db.receipts), receiptLines: keep(db.receiptLines), cards: keep(db.cards), cardMembers: keep(db.cardMembers),
+  };
 }
 
 let channel: BroadcastChannel | null = null;
@@ -79,6 +83,26 @@ function isOpen(db: Db, tableId: string) {
   if (t.phase === 'revealed') throw new Error('The list is locked');
 }
 
+function snapshot(db: Db, tableId: string): TableState {
+  const of = <T extends { table_id: string }>(rows: T[]) => rows.filter((r) => r.table_id === tableId);
+  return { table: db.tables.find((t) => t.id === tableId)!, guests: of(db.guests), dishes: of(db.dishes), units: of(db.units), owners: of(db.owners), receipt: of(db.receipts)[0] ?? null, receiptLines: of(db.receiptLines), cards: of(db.cards), cardMembers: of(db.cardMembers) };
+}
+
+function myGuest(db: Db, tableId: string) {
+  return db.guests.find((g) => g.table_id === tableId && g.user_id === uid());
+}
+
+function crown(db: Db, tableId: string, guestId: string) {
+  if (!db.cards.some((c) => c.table_id === tableId && c.crown_guest_id === guestId)) db.cards.push({ table_id: tableId, crown_guest_id: guestId, tip_bps: null });
+  db.cardMembers = db.cardMembers.filter((m) => !(m.table_id === tableId && m.guest_id === guestId));
+  db.cardMembers.push({ table_id: tableId, guest_id: guestId, crown_guest_id: guestId });
+}
+
+function uncrown(db: Db, tableId: string, guestId: string) {
+  db.cards = db.cards.filter((c) => !(c.table_id === tableId && c.crown_guest_id === guestId));
+  db.cardMembers = db.cardMembers.filter((m) => !(m.table_id === tableId && m.crown_guest_id === guestId));
+}
+
 export function localBackend(): Backend {
   const self: Backend = {
     kind: 'local',
@@ -122,7 +146,7 @@ export function localBackend(): Backend {
       const t = db.tables.find((x) => x.id === tableId);
       if (!t) throw new Error('This table is closed or the link is wrong');
       const of = <T extends { table_id: string }>(rows: T[]) => rows.filter((r) => r.table_id === tableId);
-      return { table: t, guests: of(db.guests), dishes: of(db.dishes), units: of(db.units), owners: of(db.owners), receipt: null, receiptLines: [], cards: [], cardMembers: [] };
+      return { table: t, guests: of(db.guests), dishes: of(db.dishes), units: of(db.units), owners: of(db.owners), receipt: of(db.receipts)[0] ?? null, receiptLines: of(db.receiptLines), cards: of(db.cards), cardMembers: of(db.cardMembers) };
     },
     subscribe(tableId, onState, onError) {
       const reload = () => self.load(tableId).then(onState).catch(onError);
@@ -163,6 +187,88 @@ export function localBackend(): Backend {
         if (!d) return;
         isOpen(db, d.table_id);
         Object.assign(d, patch);
+      });
+    },
+    async setPhase(tableId, phase) {
+      write((db) => { isOpen(db, tableId); db.tables.find((t) => t.id === tableId)!.phase = phase; });
+    },
+    async saveReceipt(tableId, r) {
+      write((db) => {
+        isOpen(db, tableId);
+        db.receipts = db.receipts.filter((x) => x.table_id !== tableId);
+        db.receipts.push({ table_id: tableId, subtotal_cents: r.subtotalCents, tax_cents: r.taxCents, service_charge_cents: r.serviceChargeCents, discount_cents: r.discountCents, source: 'typed' });
+        for (const d of r.dishes) {
+          const row = db.dishes.find((x) => x.id === d.dishId);
+          if (row) { row.receipt_price_cents = d.receiptPriceCents; row.on_receipt = d.onReceipt; }
+        }
+        db.receiptLines = db.receiptLines.filter((l) => !(l.table_id === tableId && l.status === 'unclaimed'));
+        r.extraLines.forEach((l) => db.receiptLines.push({ id: id(), table_id: tableId, name: l.name, quantity: l.quantity, unit_price_cents: l.unitPriceCents, dish_id: null, status: 'unclaimed' }));
+      });
+    },
+    async claimLine(tableId, lineId, me) {
+      write((db) => {
+        isOpen(db, tableId);
+        const l = db.receiptLines.find((x) => x.id === lineId);
+        if (!l || l.status !== 'unclaimed') return;
+        const d: DishRow = { id: id(), table_id: tableId, name: l.name, menu_price_cents: l.unit_price_cents, receipt_price_cents: l.unit_price_cents, on_receipt: true, created_by: me, created_at: now() };
+        db.dishes.push(d);
+        for (let i = 0; i < l.quantity; i++) addUnit(db, tableId, d.id, [me]);
+        l.status = 'claimed';
+        l.dish_id = d.id;
+      });
+    },
+    async ignoreLine(lineId) {
+      write((db) => {
+        const l = db.receiptLines.find((x) => x.id === lineId);
+        if (!l) return;
+        isOpen(db, l.table_id);
+        l.status = 'ignored';
+      });
+    },
+    async setPayMode(tableId, mode) {
+      write((db) => { isOpen(db, tableId); db.tables.find((t) => t.id === tableId)!.pay_mode = mode; });
+    },
+    async setPayer(tableId, guestId) {
+      write((db) => {
+        isOpen(db, tableId);
+        db.cards.filter((c) => c.table_id === tableId && c.crown_guest_id !== guestId).forEach((c) => uncrown(db, tableId, c.crown_guest_id));
+        crown(db, tableId, guestId);
+      });
+    },
+    async addCrown(tableId, guestId) {
+      write((db) => { isOpen(db, tableId); crown(db, tableId, guestId); });
+    },
+    async removeCrown(tableId, guestId) {
+      write((db) => { isOpen(db, tableId); uncrown(db, tableId, guestId); });
+    },
+    async payBack(tableId, me, crownId) {
+      write((db) => {
+        isOpen(db, tableId);
+        if (myGuest(db, tableId)?.id !== me) throw new Error('You can only pick your own card');
+        db.cardMembers = db.cardMembers.filter((m) => !(m.table_id === tableId && m.guest_id === me));
+        db.cardMembers.push({ table_id: tableId, guest_id: me, crown_guest_id: crownId });
+      });
+    },
+    async setTip(tableId, crownId, tipBps) {
+      write((db) => {
+        isOpen(db, tableId);
+        if (myGuest(db, tableId)?.id !== crownId) throw new Error('Only the card-holder sets their tip');
+        const c = db.cards.find((x) => x.table_id === tableId && x.crown_guest_id === crownId);
+        if (c) c.tip_bps = tipBps;
+      });
+    },
+    async reveal(tableId) {
+      write((db) => {
+        isOpen(db, tableId);
+        const r = readiness(snapshot(db, tableId), myGuest(db, tableId)?.id ?? '');
+        if (!r.ready) throw new Error(r.waiting[0]);
+        db.tables.find((t) => t.id === tableId)!.phase = 'revealed';
+      });
+    },
+    async reopen(tableId) {
+      write((db) => {
+        const t = db.tables.find((x) => x.id === tableId);
+        if (t && t.phase === 'revealed') t.phase = 'checking';
       });
     },
     async seedDemo() {
