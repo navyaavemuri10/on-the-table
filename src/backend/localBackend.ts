@@ -75,6 +75,7 @@ function addUnit(db: Db, tableId: string, dishId: string, owners: string[]) {
   const u: UnitRow = { id: id(), dish_id: dishId, table_id: tableId, created_at: now() };
   db.units.push(u);
   owners.forEach((o) => db.owners.push({ unit_id: u.id, guest_id: o, table_id: tableId }));
+  return u.id;
 }
 
 function isOpen(db: Db, tableId: string) {
@@ -169,6 +170,23 @@ export function localBackend(): Backend {
       write((db) => {
         isOpen(db, tableId);
         if (!db.owners.some((o) => o.unit_id === unitId && o.guest_id === me)) db.owners.push({ unit_id: unitId, guest_id: me, table_id: tableId });
+      });
+    },
+    async swapToOwn(tableId, unitIds, dishId, me) {
+      let newUnitId = '';
+      write((db) => {
+        isOpen(db, tableId);
+        db.owners = db.owners.filter((o) => !(unitIds.includes(o.unit_id) && o.guest_id === me));
+        newUnitId = addUnit(db, tableId, dishId, [me]);
+      });
+      return { newUnitId, leftUnitIds: unitIds };
+    },
+    async undoSwap(tableId, me, undo) {
+      write((db) => {
+        isOpen(db, tableId);
+        db.units = db.units.filter((u) => u.id !== undo.newUnitId);
+        db.owners = db.owners.filter((o) => o.unit_id !== undo.newUnitId);
+        undo.leftUnitIds.forEach((u) => { if (db.units.some((x) => x.id === u) && !db.owners.some((o) => o.unit_id === u && o.guest_id === me)) db.owners.push({ unit_id: u, guest_id: me, table_id: tableId }); });
       });
     },
     async leaveDish(state, dishId, me) {

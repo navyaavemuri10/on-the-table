@@ -38,6 +38,8 @@ export function supabaseBackend(): Backend {
     async addDish(tableId, me, name, cents) { await api.addDish(tableId, me, name, cents); },
     async plusOne(tableId, dishId, me) { await api.plusOne(tableId, dishId, me); },
     joinUnit: api.joinUnit,
+    swapToOwn: api.swapToOwn,
+    undoSwap: api.undoSwap,
     leaveDish: api.leaveDish,
     editDish: api.editDish,
     setPhase: api.setPhase,

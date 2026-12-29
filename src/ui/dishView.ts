@@ -78,6 +78,18 @@ export function unitToJoin(d: DishView, me: string): UnitView | null {
   return open.reduce((a, b) => (b.owners.length < a.owners.length ? b : a));
 }
 
+/** Shared units I am on. "+1 for me" takes me off these: I get my own instead. */
+export function sharedUnitsWithMe(d: DishView, me: string): UnitView[] {
+  return d.units.filter((u) => u.owners.length > 1 && u.owners.includes(me));
+}
+
+/** Toast after "+1 for me" on a shared dish: who keeps the shared one. */
+export function swapMessage(d: DishView, me: string, firstName: (id: string) => string): string {
+  const others = [...new Set(sharedUnitsWithMe(d, me).flatMap((u) => u.owners).filter((id) => id !== me))].map(firstName);
+  const who = others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]} split` : `${others[0]} keeps`;
+  return `You have your own ${d.name} now. ${who} the shared one.`;
+}
+
 /** Suggestions while typing a dish: dishes already on the table whose name matches. */
 export function suggestions(views: DishView[], typed: string): DishView[] {
   const q = typed.trim().toLowerCase();

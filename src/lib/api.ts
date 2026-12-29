@@ -98,6 +98,20 @@ export async function joinUnit(tableId: string, unitId: string, myGuestId: strin
   must(await db().from('unit_owners').upsert({ unit_id: unitId, guest_id: myGuestId, table_id: tableId }));
 }
 
+/** "+1 for me" on a shared dish: off the shared units, onto a new one of my own. */
+export async function swapToOwn(tableId: string, unitIds: string[], dishId: string, myGuestId: string) {
+  const c = db();
+  if (unitIds.length) must(await c.from('unit_owners').delete().in('unit_id', unitIds).eq('guest_id', myGuestId));
+  const unit = await plusOne(tableId, dishId, myGuestId);
+  return { newUnitId: unit.id as string, leftUnitIds: unitIds };
+}
+
+export async function undoSwap(tableId: string, myGuestId: string, undo: { newUnitId: string; leftUnitIds: string[] }) {
+  const c = db();
+  must(await c.from('units').delete().eq('id', undo.newUnitId));
+  if (undo.leftUnitIds.length) must(await c.from('unit_owners').upsert(undo.leftUnitIds.map((u) => ({ unit_id: u, guest_id: myGuestId, table_id: tableId }))));
+}
+
 /** "Leave this dish": I come off every unit of it. Units nobody owns are removed. */
 export async function leaveDish(state: TableState, dishId: string, myGuestId: string) {
   const c = db();

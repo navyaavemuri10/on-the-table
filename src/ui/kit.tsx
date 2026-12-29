@@ -101,14 +101,19 @@ export function Sheet({ onClose, children, label }: { onClose: () => void; child
 // ---------- Toast ----------
 
 export function useToast() {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [t, setT] = useState<{ msg: string; action?: { label: string; onClick: () => void } } | null>(null);
   useEffect(() => {
-    if (!msg) return;
-    const t = setTimeout(() => setMsg(null), 2600);
-    return () => clearTimeout(t);
-  }, [msg]);
-  const node = msg ? <div className="toast" role="status">{msg}</div> : null;
-  return { show: setMsg, node };
+    if (!t) return;
+    const timer = setTimeout(() => setT(null), t.action ? 5000 : 2600);
+    return () => clearTimeout(timer);
+  }, [t]);
+  const node = t ? (
+    <div className="toast" role="status">
+      <span>{t.msg}</span>
+      {t.action && <button className="toast-action" onClick={() => { t.action!.onClick(); setT(null); }}>{t.action.label}</button>}
+    </div>
+  ) : null;
+  return { show: (msg: string | null, action?: { label: string; onClick: () => void }) => setT(msg ? { msg, action } : null), node };
 }
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');

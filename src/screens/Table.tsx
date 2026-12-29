@@ -3,7 +3,7 @@ import { backend } from '../backend';
 import { formatCents } from '../engine/split';
 import { runningTotals } from '../lib/toEngine';
 import type { GuestRow, TableState } from '../lib/types';
-import { bubbleSize, colorOf, dishViews, joinPreviewCents, parsePrice, suggestions, unitToJoin, type DishView } from '../ui/dishView';
+import { bubbleSize, colorOf, dishViews, joinPreviewCents, parsePrice, sharedUnitsWithMe, suggestions, swapMessage, unitToJoin, type DishView } from '../ui/dishView';
 import { Avatar, AvatarStack, errorText, Icon, navigate, Sheet, useToast } from '../ui/kit';
 import { pack } from '../ui/pack';
 import { Check } from './Check';
@@ -39,6 +39,14 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
   const mine = result.guests.find((g) => g.guestId === me)?.subtotalCents ?? 0;
   const run = async (f: () => Promise<void>) => { try { await f(); } catch (e) { toast.show(errorText(e)); } };
   const dish = views.find((d) => d.id === openDish) ?? null;
+  // "+1 for me": on a dish I share, I leave the shared one and get my own (with Undo).
+  const plusOneFor = (d: DishView) => run(async () => {
+    const shared = sharedUnitsWithMe(d, me);
+    if (!shared.length) { await backend.plusOne(tableId, d.id, me); return; }
+    const msg = swapMessage(d, me, (id) => byId.get(id)?.first_name ?? 'Someone');
+    const undo = await backend.swapToOwn(tableId, shared.map((u) => u.unitId), d.id, me);
+    toast.show(msg, { label: 'Undo', onClick: () => run(() => backend.undoSwap(tableId, me, undo)) });
+  });
   const units = views.reduce((a, d) => a + d.units.length, 0);
 
   // Me first, then everyone in join order.
@@ -124,7 +132,7 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
           skippable={startAdding}
           onClose={() => setAdding(false)}
           onShare={(d) => run(async () => { const u = unitToJoin(d, me); if (u) await backend.joinUnit(tableId, u.unitId, me); setAdding(false); })}
-          onPlusOne={(d) => run(async () => { await backend.plusOne(tableId, d.id, me); setAdding(false); })}
+          onPlusOne={(d) => { setAdding(false); plusOneFor(d); }}
           onAdd={(name, cents) => run(async () => { await backend.addDish(tableId, me, name, cents); setAdding(false); })}
         />
       )}
@@ -135,7 +143,7 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
           byId={byId}
           onClose={() => setOpenDish(null)}
           onSplit={() => run(async () => { const u = unitToJoin(dish, me); if (u) await backend.joinUnit(tableId, u.unitId, me); })}
-          onPlusOne={() => run(() => backend.plusOne(tableId, dish.id, me))}
+          onPlusOne={() => { setOpenDish(null); plusOneFor(dish); }}
           onLeave={() => run(async () => { await backend.leaveDish(s, dish.id, me); setOpenDish(null); })}
           onEdit={(patch) => run(() => backend.editDish(dish.id, patch))}
         />

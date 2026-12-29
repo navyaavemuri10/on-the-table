@@ -235,3 +235,5 @@ h2 { margin: 0; font-size: 22px; font-weight: 800; }
 .owes-box > .muted { padding-top: 6px; }
 .owe-row { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; }
 .center-row { justify-content: center; width: 100%; }
+.toast { display: flex; align-items: center; gap: 14px; width: max-content; }
+.toast-action { border: 0; background: none; color: #8ab4f8; font-weight: 800; font-size: 14px; min-height: 44px; padding: 0 4px; flex: none; }

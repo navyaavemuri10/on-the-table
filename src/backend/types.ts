@@ -7,6 +7,8 @@ export interface TablePreview {
   guests: { firstName: string; lastName: string; initials: string; joinOrder: number }[];
 }
 
+export interface SwapUndo { newUnitId: string; leftUnitIds: string[] }
+
 export interface ReceiptInput {
   subtotalCents: number;
   taxCents: number;
@@ -30,6 +32,9 @@ export interface Backend {
   addDish(tableId: string, me: string, name: string, menuPriceCents: number): Promise<void>;
   plusOne(tableId: string, dishId: string, me: string): Promise<void>;
   joinUnit(tableId: string, unitId: string, me: string): Promise<void>;
+  /** "+1 for me" on a dish I share: leave the shared units, get my own. Returns what to undo. */
+  swapToOwn(tableId: string, unitIds: string[], dishId: string, me: string): Promise<SwapUndo>;
+  undoSwap(tableId: string, me: string, undo: SwapUndo): Promise<void>;
   leaveDish(state: TableState, dishId: string, me: string): Promise<void>;
   editDish(dishId: string, patch: { name?: string; menu_price_cents?: number }): Promise<void>;
   // ---------- Check time ----------
