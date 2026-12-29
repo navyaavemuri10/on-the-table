@@ -83,11 +83,9 @@ export function sharedUnitsWithMe(d: DishView, me: string): UnitView[] {
   return d.units.filter((u) => u.owners.length > 1 && u.owners.includes(me));
 }
 
-/** Toast after "+1 for me" on a shared dish: who keeps the shared one. */
-export function swapMessage(d: DishView, me: string, firstName: (id: string) => string): string {
-  const others = [...new Set(sharedUnitsWithMe(d, me).flatMap((u) => u.owners).filter((id) => id !== me))].map(firstName);
-  const who = others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]} split` : `${others[0]} keeps`;
-  return `You have your own ${d.name} now. ${who} the shared one.`;
+/** Toast after "+1 for me" on a shared dish. */
+export function swapMessage(d: Pick<DishView, 'name'>): string {
+  return `You have your own ${d.name} now.`;
 }
 
 /** Suggestions while typing a dish: dishes already on the table whose name matches. */

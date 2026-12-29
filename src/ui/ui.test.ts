@@ -54,15 +54,10 @@ describe('dish helpers', () => {
 
 import { sharedUnitsWithMe, swapMessage } from './dishView';
 describe('+1 on a shared dish', () => {
-  const name = (id: string) => ({ PS: 'Priya', AL: 'Ana' })[id] ?? id;
-  test('finds the shared units I am on and says who keeps them', () => {
+  test('finds the shared units I am on', () => {
     const d = { name: 'Burrata', units: [{ unitId: 'u1', owners: ['PS', 'AL', 'me'] }] } as DishView;
     expect(sharedUnitsWithMe(d, 'me').map((u) => u.unitId)).toEqual(['u1']);
-    expect(swapMessage(d, 'me', name)).toBe('You have your own Burrata now. Priya and Ana split the shared one.');
-  });
-  test('one person left keeps it', () => {
-    const d = { name: 'Fries', units: [{ unitId: 'u1', owners: ['AL', 'me'] }] } as DishView;
-    expect(swapMessage(d, 'me', name)).toBe('You have your own Fries now. Ana keeps the shared one.');
+    expect(swapMessage(d)).toBe('You have your own Burrata now.');
   });
   test('my own units are not shared', () => {
     const d = { name: 'Negroni', units: [{ unitId: 'u1', owners: ['me'] }, { unitId: 'u2', owners: ['PS'] }] } as DishView;

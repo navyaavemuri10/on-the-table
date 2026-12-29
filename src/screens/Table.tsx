@@ -43,7 +43,7 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
   const plusOneFor = (d: DishView) => run(async () => {
     const shared = sharedUnitsWithMe(d, me);
     if (!shared.length) { await backend.plusOne(tableId, d.id, me); return; }
-    const msg = swapMessage(d, me, (id) => byId.get(id)?.first_name ?? 'Someone');
+    const msg = swapMessage(d);
     const undo = await backend.swapToOwn(tableId, shared.map((u) => u.unitId), d.id, me);
     toast.show(msg, { label: 'Undo', onClick: () => run(() => backend.undoSwap(tableId, me, undo)) });
   });
