@@ -84,8 +84,6 @@ export function readiness(s: TableState, me: string): Readiness {
     const unpicked = s.guests.filter((g) => !crownOf(s, g.id)).sort((a, b) => a.join_order - b.join_order);
     if (s.cards.length && unpicked.length) waiting.push(`Waiting on ${unpicked.map(name).join(', ')} to pick a card.`);
   }
-  const noTip = s.cards.filter((c) => c.tip_bps === null).map((c) => byId.get(c.crown_guest_id)!).filter(Boolean);
-  if (noTip.length) waiting.push(`Waiting on ${noTip.map(name).join(', ')} to set the tip.`);
   const tipsSet = s.cards.filter((c) => c.tip_bps !== null).map((c) => ({ crown: byId.get(c.crown_guest_id)!, tipBps: c.tip_bps! })).filter((t) => t.crown);
   return { ready: waiting.length === 0, waiting, tipsSet };
 }

@@ -40,23 +40,23 @@ export function engineCharges(s: TableState): Charges {
   };
 }
 
-/** Null until every guest is on a card and every crown has a tip. */
+/** Null until every guest is on a card. A crown with no tip set tips 0. */
 export function engineCards(s: TableState): Card[] | null {
   if (s.cards.length === 0) return null;
   // One person pays: everyone is on the one card, no picks needed.
   if (s.table.pay_mode === 'one') {
-    if (s.cards.length !== 1 || s.cards[0].tip_bps === null) return null;
-    return [{ crownId: s.cards[0].crown_guest_id, tipBps: s.cards[0].tip_bps, memberIds: s.guests.map((g) => g.id) }];
+    if (s.cards.length !== 1) return null;
+    return [{ crownId: s.cards[0].crown_guest_id, tipBps: s.cards[0].tip_bps ?? 0, memberIds: s.guests.map((g) => g.id) }];
   }
   const cards = s.cards.map((c) => ({
     crownId: c.crown_guest_id,
     tipBps: c.tip_bps,
     memberIds: s.cardMembers.filter((m) => m.crown_guest_id === c.crown_guest_id).map((m) => m.guest_id),
   }));
-  if (cards.some((c) => c.tipBps === null)) return null;
   const covered = new Set(cards.flatMap((c) => c.memberIds));
   if (s.guests.some((g) => !covered.has(g.id))) return null;
-  return cards.map((c) => ({ ...c, tipBps: c.tipBps! }));
+  // The tip is optional: none set means no tip.
+  return cards.map((c) => ({ ...c, tipBps: c.tipBps ?? 0 }));
 }
 
 /** Running totals while ordering: menu prices, no tax or tip. */

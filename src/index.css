@@ -237,3 +237,10 @@ h2 { margin: 0; font-size: 22px; font-weight: 800; }
 .center-row { justify-content: center; width: 100%; }
 .toast { display: flex; align-items: center; gap: 14px; width: max-content; }
 .toast-action { border: 0; background: none; color: #8ab4f8; font-weight: 800; font-size: 14px; min-height: 44px; padding: 0 4px; flex: none; }
+.optional { font-weight: 500; font-size: 13px; }
+.tip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.custom-tip { display: flex; align-items: center; gap: 10px; }
+.custom-field { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--red); background: #fff; font-weight: 700; flex: none; }
+.custom-field input { width: 52px; border: 0; outline: none; font-size: 16px; font-weight: 700; text-align: right; background: none; }
+.custom-tip .btn { width: auto; margin-left: auto; padding: 0 18px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

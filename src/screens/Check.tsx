@@ -220,6 +220,14 @@ function Match({ s, me, run, onEdit, onNext }: { s: TableState; me: string; run:
 
 const TIPS = [1500, 1800, 2000, 2200];
 
+/** "19", "19.5" or "19%" → basis points (1950). Null if not 0–100 with at most 1 decimal. */
+export function parsePercent(input: string): number | null {
+  const m = input.trim().replace(/%$/, '').match(/^(\d{1,3})(?:\.(\d))?$/);
+  if (!m) return null;
+  const bps = Number(m[1]) * 100 + Number(m[2] ?? 0) * 10;
+  return bps <= 10000 ? bps : null;
+}
+
 function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
   const guests = [...s.guests].sort((a, b) => a.join_order - b.join_order);
   const byId = new Map(guests.map((g) => [g.id, g]));
@@ -233,6 +241,7 @@ function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
   const r = readiness(s, me);
   const [picking, setPicking] = useState<GuestRow | null>(null);
   const [revealing, setRevealing] = useState(false);
+  const [custom, setCustom] = useState<string | null>(null);
   // Demo mode: you can act for the stand-in guests so the demo can finish.
   const canActFor = (g: GuestRow) => g.id === me || g.user_id.startsWith('demo-');
   const cardName = (id: string) => (id === me ? 'Your card' : `${byId.get(id)?.first_name}'s card`);
@@ -282,13 +291,25 @@ function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
 
       {mine && (
         <div className="tip-box stack-12">
-          <div className="t-line"><strong>Tip on your card</strong><span className="muted small">{money(base)} before tax</span></div>
+          <div className="t-line"><strong>Tip on your card <span className="muted optional">(optional)</span></strong><span className="muted small">{money(base)} before tax</span></div>
           {service > 0 && <p className="warn-line small"><Icon name="alert" size={16} />The receipt already has a {money(service)} service charge. You may not need a tip.</p>}
-          <div className="row-8">
-            {(service > 0 ? [0, ...TIPS] : TIPS).map((b) => (
-              <button key={b} className={`tip${mine.tip_bps === b ? ' on' : ''}`} aria-pressed={mine.tip_bps === b} onClick={() => run(() => backend.setTip(s.table.id, me, b))}>{b === 0 ? 'None' : pct(b)}</button>
+          <div className="tip-grid">
+            {[0, ...TIPS].map((b) => (
+              <button key={b} className={`tip${mine.tip_bps === b ? ' on' : ''}`} aria-pressed={mine.tip_bps === b} onClick={() => { setCustom(null); run(() => backend.setTip(s.table.id, me, b)); }}>{b === 0 ? 'No tip' : pct(b)}</button>
             ))}
+            {(() => {
+              const isCustom = mine.tip_bps !== null && ![0, ...TIPS].includes(mine.tip_bps);
+              return <button className={`tip${isCustom || custom !== null ? ' on' : ''}`} aria-pressed={isCustom} onClick={() => setCustom(isCustom ? String(mine.tip_bps! / 100) : '')}>{isCustom ? pct(mine.tip_bps!) : 'Custom'}</button>;
+            })()}
           </div>
+          {custom !== null && (
+            <form className="custom-tip" onSubmit={(e) => { e.preventDefault(); const b = parsePercent(custom); if (b !== null) { run(() => backend.setTip(s.table.id, me, b)); setCustom(null); } }}>
+              <label className="custom-field"><span className="sr-only">Custom tip percent</span><input autoFocus inputMode="decimal" placeholder="19" value={custom} onChange={(e) => setCustom(e.target.value)} /><span>%</span></label>
+              {parsePercent(custom) !== null && <span className="muted small">{money(Math.floor((base * parsePercent(custom)! + 5000) / 10000))}</span>}
+              <button className="btn primary sm flat" disabled={parsePercent(custom) === null}>Set tip</button>
+            </form>
+          )}
+          {mine.tip_bps === null && <p className="muted small">No tip unless you add one.</p>}
         </div>
       )}
       {/* Demo mode: set tips for stand-in crowns. */}
@@ -297,7 +318,7 @@ function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
       ))}
 
       <div className="status-lines">
-        {r.tipsSet.filter((t) => t.crown.id !== me).map((t) => <p key={t.crown.id} className="muted small">{t.crown.first_name} set {pct(t.tipBps)} on their card.</p>)}
+        {r.tipsSet.filter((t) => t.crown.id !== me).map((t) => <p key={t.crown.id} className="muted small">{t.crown.first_name} set {t.tipBps === 0 ? 'no tip' : pct(t.tipBps)} on their card.</p>)}
         {r.waiting.map((w) => <p key={w} className="muted small">{w}</p>)}
       </div>
 

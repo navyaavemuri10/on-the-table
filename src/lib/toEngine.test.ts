@@ -45,9 +45,11 @@ describe('toEngine', () => {
   test('receipt matches the bubbles to the cent', () => {
     expect(receiptGap(rows(true, false))).toBe(0);
   });
-  test('no totals until cards and tips are set', () => {
+  test('no totals until everyone is on a card; a missing tip counts as none', () => {
     const s = rows(true, true);
     s.cards[1].tip_bps = null;
+    expect(engineCards(s)![1].tipBps).toBe(0);
+    s.cardMembers = s.cardMembers.filter((m) => m.guest_id !== 'AL');
     expect(engineCards(s)).toBeNull();
     expect(finalTotals(s)).toBeNull();
   });

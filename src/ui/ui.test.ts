@@ -64,3 +64,15 @@ describe('+1 on a shared dish', () => {
     expect(sharedUnitsWithMe(d, 'me')).toEqual([]);
   });
 });
+
+import { parsePercent } from '../screens/Check';
+describe('custom tip', () => {
+  test('parsePercent', () => {
+    expect(parsePercent('19')).toBe(1900);
+    expect(parsePercent('19.5%')).toBe(1950);
+    expect(parsePercent('0')).toBe(0);
+    expect(parsePercent('101')).toBeNull();
+    expect(parsePercent('19.55')).toBeNull();
+    expect(parsePercent('abc')).toBeNull();
+  });
+});

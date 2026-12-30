@@ -83,7 +83,7 @@ describe('readiness', () => {
     s.cards = [{ table_id: 'T', crown_guest_id: 'MR', tip_bps: 2000 }, { table_id: 'T', crown_guest_id: 'JT', tip_bps: null }];
     s.cardMembers = [{ table_id: 'T', guest_id: 'MR', crown_guest_id: 'MR' }, { table_id: 'T', guest_id: 'JT', crown_guest_id: 'JT' }, { table_id: 'T', guest_id: 'DK', crown_guest_id: 'MR' }];
     let r = readiness(s, 'MR');
-    expect(r.waiting).toEqual(['Waiting on Priya, Ana to pick a card.', 'Waiting on Jon to set the tip.']);
+    expect(r.waiting).toEqual(['Waiting on Priya, Ana to pick a card.']); // the tip is optional
     s.cardMembers.push({ table_id: 'T', guest_id: 'PS', crown_guest_id: 'MR' }, { table_id: 'T', guest_id: 'AL', crown_guest_id: 'JT' });
     s.cards[1].tip_bps = 1800;
     r = readiness(s, 'MR');
@@ -102,6 +102,18 @@ describe('readiness', () => {
     expect(totals.cards).toHaveLength(1);
     expect(totals.guests.every((g) => g.cardCrownId === 'DK')).toBe(true);
     expect(totals.totalCents).toBe(27328 + 5020);
+  });
+});
+
+describe('optional tip', () => {
+  test('a crown with no tip set tips nothing, and nobody waits on it', () => {
+    const s = claimWater(atCheckTime());
+    s.table.pay_mode = 'one';
+    s.cards = [{ table_id: 'T', crown_guest_id: 'DK', tip_bps: null }];
+    expect(readiness(s, 'MR').ready).toBe(true);
+    const totals = finalTotals(s)!;
+    expect(totals.cards[0].tipCents).toBe(0);
+    expect(totals.totalCents).toBe(27328);
   });
 });
 

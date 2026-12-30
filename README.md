@@ -30,7 +30,7 @@ git push -u origin main
 ### 2. Supabase
 1. Create a free project at supabase.com.
 2. **Authentication > Sign In / Providers**: turn on **Allow anonymous sign-ins**.
-3. **SQL Editor**: run each file in `supabase/migrations/` in order: `0001_init.sql`, `0002_preview.sql`, `0003_check_time.sql`.
+3. **SQL Editor**: run each file in `supabase/migrations/` in order: `0001_init.sql`, `0002_preview.sql`, `0003_check_time.sql`, `0004_optional_tip.sql`.
 4. **Project Settings > API**: copy the Project URL and the `anon` public key.
 
 ### 3. Cloudflare Pages
