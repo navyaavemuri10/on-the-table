@@ -116,4 +116,12 @@ export function useToast() {
   return { show: (msg: string | null, action?: { label: string; onClick: () => void }) => setT(msg ? { msg, action } : null), node };
 }
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
+/** Our own messages pass through; database and network errors become plain copy (the original goes to the console). */
+export const errorText = (e: unknown) => {
+  const msg = e instanceof Error ? e.message : '';
+  const ours = /^(This table|The list|Add the receipt|Someone still|Pick |Add a crown|Everyone needs|You can only|Only the card-holder|Sign in first|Not at this table)/;
+  if (ours.test(msg)) return msg;
+  if (msg) console.error(msg);
+  if (/fetch|network|Failed to/i.test(msg)) return 'Can’t reach the table. Check your connection and try again.';
+  return 'Something went wrong on our side. Try again in a moment.';
+};
