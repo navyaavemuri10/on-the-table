@@ -38,7 +38,7 @@ export function Totals({ s, me }: { s: TableState; me: string }) {
         ) : (
           <div className="payback-box">
             <Avatar guest={crown} size={40} ring="transparent" />
-            <div className="grow"><div className="eyebrow">Pay back</div><div className="pb-name">{crown.first_name} {crown.last_name[0]}.</div></div>
+            <div className="grow"><div className="eyebrow">You owe</div><div className="pb-name">{crown.first_name} {crown.last_name[0]}.</div></div>
             <span className="card-amt">{formatCents(g.totalCents)}</span>
           </div>
         )}
