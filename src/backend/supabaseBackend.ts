@@ -28,9 +28,12 @@ export function supabaseBackend(): Backend {
     },
     async findMe(slug) {
       const user = await ensureSignedIn();
-      const { data: t } = await c.from('tables').select('id').eq('slug', slug).maybeSingle();
+      // Errors throw instead of reading as "not at this table", so a setup problem never shows the host the join screen.
+      const { data: t, error: e1 } = await c.from('tables').select('id').eq('slug', slug).maybeSingle();
+      if (e1) throw e1;
       if (!t) return null;
-      const { data: g } = await c.from('guests').select('id').eq('table_id', t.id).eq('user_id', user.id).maybeSingle();
+      const { data: g, error: e2 } = await c.from('guests').select('id').eq('table_id', t.id).eq('user_id', user.id).maybeSingle();
+      if (e2) throw e2;
       return g ? { tableId: t.id, guestId: g.id } : null;
     },
     load: api.loadTable,
