@@ -244,3 +244,9 @@ h2 { margin: 0; font-size: 22px; font-weight: 800; }
 .custom-field input { width: 52px; border: 0; outline: none; font-size: 16px; font-weight: 700; text-align: right; background: none; }
 .custom-tip .btn { width: auto; margin-left: auto; padding: 0 18px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.grat-box { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); }
+.grat-q { margin: 0; font-size: 16px; font-weight: 800; }
+.tight-top { margin: -8px 0 0; }
+.mode-sm { flex: 1; height: 48px; border-radius: 12px; border: 1px solid var(--field); background: #fff; font-size: 15px; font-weight: 700; }
+.mode-sm.on { border: 2px solid var(--red); background: #fff6f4; }
+.ok-line.small, .warn-line.small { font-size: 13px; }

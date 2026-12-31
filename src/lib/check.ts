@@ -88,6 +88,15 @@ export function readiness(s: TableState, me: string): Readiness {
   return { ready: waiting.length === 0, waiting, tipsSet };
 }
 
+/**
+ * If the receipt total is more than subtotal + tax + gratuity - discount,
+ * the difference is probably a gratuity nobody entered. Returns that difference, or 0.
+ */
+export function unexplainedCents(r: { subtotal: number; tax: number; gratuity: number; discount: number; total: number | null }): number {
+  if (r.total === null) return 0;
+  return r.total - (r.subtotal + r.tax + r.gratuity - r.discount);
+}
+
 /** Days left before the table and its data are deleted. */
 export function daysLeft(createdAt: string, now = Date.now()): number {
   return Math.max(0, Math.ceil((Date.parse(createdAt) + 7 * 86400000 - now) / 86400000));

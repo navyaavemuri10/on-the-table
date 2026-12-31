@@ -130,3 +130,16 @@ describe('helpers', () => {
     expect(daysLeft(new Date(start).toISOString(), start + 8 * 86400000)).toBe(0);
   });
 });
+
+import { unexplainedCents } from './check';
+describe('auto-gratuity', () => {
+  test('a total higher than subtotal and tax points to a gratuity', () => {
+    expect(unexplainedCents({ subtotal: 25100, tax: 2228, gratuity: 0, discount: 0, total: 32248 })).toBe(4920);
+  });
+  test('once the gratuity is entered, nothing is left over', () => {
+    expect(unexplainedCents({ subtotal: 25100, tax: 2228, gratuity: 4920, discount: 0, total: 32248 })).toBe(0);
+  });
+  test('no total typed, no check', () => {
+    expect(unexplainedCents({ subtotal: 25100, tax: 2228, gratuity: 0, discount: 0, total: null })).toBe(0);
+  });
+});

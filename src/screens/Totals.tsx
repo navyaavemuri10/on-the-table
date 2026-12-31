@@ -57,9 +57,9 @@ export function Totals({ s, me }: { s: TableState; me: string }) {
           {g.lines.map((l) => line(`${l.name}${l.units > 1 ? ` ×${l.units}` : ''}${l.splitWays > 1 ? ` ÷${l.splitWays}` : ''}`, l.cents))}
           <span className="rule" />
           {g.taxCents > 0 && line('Tax', g.taxCents, 'muted')}
-          {g.serviceChargeCents > 0 && line('Service charge', g.serviceChargeCents, 'muted')}
+          {g.serviceChargeCents > 0 && line('Tip on the receipt', g.serviceChargeCents, 'muted')}
           {g.discountCents > 0 && line('Discount', -g.discountCents, 'muted')}
-          {line(`Tip ${pct(g.tipBps)}`, g.tipCents, 'muted')}
+          {(g.tipCents > 0 || g.serviceChargeCents === 0) && line(g.serviceChargeCents > 0 ? `Extra tip ${pct(g.tipBps)}` : `Tip ${pct(g.tipBps)}`, g.tipCents, 'muted')}
           <span className="rule" />
           {line('Your share', g.totalCents, 'strong')}
         </div>

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { backend } from '../backend';
 import { formatCents } from '../engine/split';
-import { cardMemberIds, crownOf, readiness, receiptStatus, subtotals } from '../lib/check';
+import { cardMemberIds, crownOf, readiness, receiptStatus, subtotals, unexplainedCents } from '../lib/check';
 import type { GuestRow, TableState } from '../lib/types';
 import { dishViews, parseMoney, parsePrice, pct } from '../ui/dishView';
 import { Avatar, errorText, Icon, Sheet, useToast } from '../ui/kit';
@@ -52,6 +52,9 @@ function ReceiptEntry({ s, run, onSaved }: { s: TableState; run: Run; onSaved: (
   const [tax, setTax] = useState(r ? (r.tax_cents / 100).toFixed(2) : '');
   const [service, setService] = useState(r && r.service_charge_cents ? (r.service_charge_cents / 100).toFixed(2) : '');
   const [discount, setDiscount] = useState(r && r.discount_cents ? (r.discount_cents / 100).toFixed(2) : '');
+  // Restaurants call it a service charge, gratuity or auto-gratuity. Ask outright so it never gets tipped on twice.
+  const [hasGratuity, setHasGratuity] = useState<boolean | null>(r ? r.service_charge_cents > 0 : null);
+  const [total, setTotal] = useState('');
   const [busy, setBusy] = useState(false);
 
   const dishCents = views.map((v) => ({ v, cents: parsePrice(prices[v.id] ?? '') }));
@@ -61,9 +64,12 @@ function ReceiptEntry({ s, run, onSaved }: { s: TableState; run: Run; onSaved: (
   const linesTotal = dishCents.reduce((a, d) => a + (onReceipt[d.v.id] && d.cents ? d.cents * d.v.units.length : 0), 0)
     + extraCents.reduce((a, x) => a + (x.cents && x.qty > 0 ? x.cents * x.qty : 0), 0);
   const sub = parsePrice(subtotal);
-  const t = parseMoney(tax), sv = parseMoney(service), dc = parseMoney(discount);
+  const t = parseMoney(tax), dc = parseMoney(discount);
+  const sv = hasGratuity ? parsePrice(service) : 0;
+  const tot = total.trim() ? parsePrice(total) : null;
+  const extra = sub !== null && t !== null && dc !== null && sv !== null && tot !== null ? unexplainedCents({ subtotal: sub, tax: t, gratuity: sv, discount: dc, total: tot }) : 0;
   const gap = sub !== null ? sub - linesTotal : null;
-  const ready = !badDish && !badExtra && sub !== null && t !== null && sv !== null && dc !== null && !busy;
+  const ready = !badDish && !badExtra && sub !== null && t !== null && hasGratuity !== null && sv !== null && dc !== null && !busy;
 
   async function save() {
     if (!ready) return;
@@ -117,9 +123,28 @@ function ReceiptEntry({ s, run, onSaved }: { s: TableState; run: Run; onSaved: (
       <section className="totals-box stack-12" aria-label="Receipt totals">
         <label className="t-row">Subtotal<input inputMode="decimal" placeholder="$" value={subtotal} onChange={(e) => setSubtotal(e.target.value)} /></label>
         <label className="t-row">Tax<input inputMode="decimal" placeholder="$0" value={tax} onChange={(e) => setTax(e.target.value)} /></label>
-        <label className="t-row">Service charge<input inputMode="decimal" placeholder="$0" value={service} onChange={(e) => setService(e.target.value)} /></label>
         <label className="t-row">Discount<input inputMode="decimal" placeholder="$0" value={discount} onChange={(e) => setDiscount(e.target.value)} /></label>
+        <label className="t-row">Total <span className="muted optional">(optional)</span><input inputMode="decimal" placeholder="$" value={total} onChange={(e) => setTotal(e.target.value)} /></label>
       </section>
+
+      <section className="grat-box stack-12" aria-label="Gratuity">
+        <p className="grat-q">Does the receipt already include a tip?</p>
+        <p className="muted small tight-top">It might say gratuity, service charge or auto-gratuity.</p>
+        <div className="row-10" role="group" aria-label="Receipt includes a tip">
+          <button type="button" className={`mode-sm${hasGratuity === true ? ' on' : ''}`} aria-pressed={hasGratuity === true} onClick={() => setHasGratuity(true)}>Yes</button>
+          <button type="button" className={`mode-sm${hasGratuity === false ? ' on' : ''}`} aria-pressed={hasGratuity === false} onClick={() => { setHasGratuity(false); setService(''); }}>No</button>
+        </div>
+        {hasGratuity && <label className="t-row">How much?<input autoFocus inputMode="decimal" placeholder="$" value={service} onChange={(e) => setService(e.target.value)} /></label>}
+      </section>
+
+      {extra > 0 && (
+        <div className="warn-card">
+          <Icon name="alert" />
+          <div className="grow"><strong>The total is {money(extra)} more than it should be.</strong><p className="muted small">Is that a gratuity the restaurant added?</p></div>
+          <button type="button" className="text-btn" onClick={() => { setHasGratuity(true); setService((((sv ?? 0) + extra) / 100).toFixed(2)); }}>Yes, add it</button>
+        </div>
+      )}
+      {extra < 0 && <p className="warn-line"><Icon name="alert" size={16} />The total is {money(-extra)} less than subtotal, tax and tip. Check the numbers.</p>}
 
       {gap !== null && (gap === 0
         ? <p className="ok-line"><Icon name="check" size={16} />Lines add up to the subtotal.</p>
@@ -203,7 +228,7 @@ function Match({ s, me, run, onEdit, onNext }: { s: TableState; me: string; run:
       <div className="totals-box stack-8">
         <div className="t-line"><span>Subtotal</span><span>{money(r.subtotal_cents)}</span></div>
         <div className="t-line"><span>Tax</span><span>{money(r.tax_cents)}</span></div>
-        <div className="t-line muted"><span>Service charge</span><span>{r.service_charge_cents ? money(r.service_charge_cents) : 'None'}</span></div>
+        <div className="t-line muted"><span>Tip on the receipt</span><span>{r.service_charge_cents ? money(r.service_charge_cents) : 'None'}</span></div>
         {r.discount_cents > 0 && <div className="t-line"><span>Discount</span><span>−{money(r.discount_cents)}</span></div>}
         <span className="rule" />
         <div className="t-line strong"><span>Receipt total</span><span>{money(total)}</span></div>
@@ -242,6 +267,7 @@ function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
   const [picking, setPicking] = useState<GuestRow | null>(null);
   const [revealing, setRevealing] = useState(false);
   const [custom, setCustom] = useState<string | null>(null);
+  const [addExtra, setAddExtra] = useState(false);
   // Demo mode: you can act for the stand-in guests so the demo can finish.
   const canActFor = (g: GuestRow) => g.id === me || g.user_id.startsWith('demo-');
   const cardName = (id: string) => (id === me ? 'Your card' : `${byId.get(id)?.first_name}'s card`);
@@ -291,8 +317,11 @@ function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
 
       {mine && (
         <div className="tip-box stack-12">
-          <div className="t-line"><strong>Tip on your card <span className="muted optional">(optional)</span></strong><span className="muted small">{money(base)} before tax</span></div>
-          {service > 0 && <p className="warn-line small"><Icon name="alert" size={16} />The receipt already has a {money(service)} service charge. You may not need a tip.</p>}
+          <div className="t-line"><strong>{service > 0 ? 'Extra tip' : 'Tip on your card'} <span className="muted optional">(optional)</span></strong><span className="muted small">{money(base)} before tax</span></div>
+          {service > 0 && <p className="ok-line small"><Icon name="check" size={16} />The receipt already includes a {money(service)} tip, split by what everyone ordered.</p>}
+          {service > 0 && !addExtra && !(mine.tip_bps ?? 0) ? (
+            <button className="btn secondary sm" onClick={() => setAddExtra(true)}><Icon name="plus" />Add extra tip</button>
+          ) : (<>
           <div className="tip-grid">
             {[0, ...TIPS].map((b) => (
               <button key={b} className={`tip${mine.tip_bps === b ? ' on' : ''}`} aria-pressed={mine.tip_bps === b} onClick={() => { setCustom(null); run(() => backend.setTip(s.table.id, me, b)); }}>{b === 0 ? 'No tip' : pct(b)}</button>
@@ -309,7 +338,8 @@ function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
               <button className="btn primary sm flat" disabled={parsePercent(custom) === null}>Set tip</button>
             </form>
           )}
-          {mine.tip_bps === null && <p className="muted small">No tip unless you add one.</p>}
+          </>)}
+          {mine.tip_bps === null && service === 0 && <p className="muted small">No tip unless you add one.</p>}
         </div>
       )}
       {/* Demo mode: set tips for stand-in crowns. */}
