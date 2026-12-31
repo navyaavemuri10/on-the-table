@@ -296,12 +296,12 @@ function Pay({ s, me, run }: { s: TableState; me: string; run: Run }) {
             );
             let right;
             if (isCrown(g.id)) right = <span className="pill gold"><Icon name="crown" size={15} />{cardName(g.id)}</span>;
-            else if (mode === 'one') right = crowns[0] ? <span className="pill">Pays back <Avatar guest={byId.get(crowns[0])!} size={22} /></span> : null;
+            else if (mode === 'one') right = crowns[0] ? <span className="pill">Owes <Avatar guest={byId.get(crowns[0])!} size={22} /></span> : null;
             else {
               const c = crownOf(s, g.id);
               right = canActFor(g) && crowns.length
-                ? <button className="pill btnish" onClick={() => setPicking(g)}>{c ? <>Pays back <Avatar guest={byId.get(c)!} size={22} /></> : 'Pick a card'}</button>
-                : <span className={`pill${c ? '' : ' muted'}`}>{c ? <>Pays back <Avatar guest={byId.get(c)!} size={22} /></> : 'Not picked yet'}</span>;
+                ? <button className="pill btnish" onClick={() => setPicking(g)}>{c ? <>Owes <Avatar guest={byId.get(c)!} size={22} /></> : 'Pick a card'}</button>
+                : <span className={`pill${c ? '' : ' muted'}`}>{c ? <>Owes <Avatar guest={byId.get(c)!} size={22} /></> : 'Not picked yet'}</span>;
             }
             return (
               <li key={g.id}>

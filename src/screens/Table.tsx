@@ -100,7 +100,7 @@ export function Table({ tableId, me, startAdding }: { tableId: string; me: strin
         </>
       ) : (
         <section className="pad list-view">
-          <div className="list-head"><h2>Read this to your server</h2><span className="muted">{units} {units === 1 ? 'item' : 'items'}</span></div>
+          <div className="list-head"><span className="muted">{units} {units === 1 ? 'item' : 'items'}</span></div>
           <ul>
             {views.map((d) => (
               <li key={d.id}>
@@ -208,7 +208,7 @@ function AddDish({ views, skippable, onClose, onShare, onPlusOne, onAdd }: {
         {skippable ? <button className="text-btn" onClick={onClose}>Skip, add later</button> : <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={20} /></button>}
       </div>
       <form className="stack-16" onSubmit={(e) => { e.preventDefault(); if (ready) onAdd(name, cents!); }}>
-        <label className="field">What did you order?<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" /></label>
+        <label className="field">Your order<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" /></label>
         {matches.map((d) => (
           <div className="suggest" key={d.id}>
             <p className="eyebrow muted">Already on the table</p>
