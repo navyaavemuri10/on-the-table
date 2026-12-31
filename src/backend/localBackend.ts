@@ -89,6 +89,11 @@ function snapshot(db: Db, tableId: string): TableState {
   return { table: db.tables.find((t) => t.id === tableId)!, guests: of(db.guests), dishes: of(db.dishes), units: of(db.units), owners: of(db.owners), receipt: of(db.receipts)[0] ?? null, receiptLines: of(db.receiptLines), cards: of(db.cards), cardMembers: of(db.cardMembers) };
 }
 
+/** Demo dinner stand-ins: this browser can act for them so the demo can finish. */
+function standIn(db: Db, guestId: string) {
+  return !!db.guests.find((g) => g.id === guestId)?.user_id.startsWith('demo-');
+}
+
 function myGuest(db: Db, tableId: string) {
   return db.guests.find((g) => g.table_id === tableId && g.user_id === uid());
 }
@@ -262,7 +267,7 @@ export function localBackend(): Backend {
     async payBack(tableId, me, crownId) {
       write((db) => {
         isOpen(db, tableId);
-        if (myGuest(db, tableId)?.id !== me) throw new Error('You can only pick your own card');
+        if (myGuest(db, tableId)?.id !== me && !standIn(db, me)) throw new Error('You can only pick your own card');
         db.cardMembers = db.cardMembers.filter((m) => !(m.table_id === tableId && m.guest_id === me));
         db.cardMembers.push({ table_id: tableId, guest_id: me, crown_guest_id: crownId });
       });
@@ -270,7 +275,7 @@ export function localBackend(): Backend {
     async setTip(tableId, crownId, tipBps) {
       write((db) => {
         isOpen(db, tableId);
-        if (myGuest(db, tableId)?.id !== crownId) throw new Error('Only the card-holder sets their tip');
+        if (myGuest(db, tableId)?.id !== crownId && !standIn(db, crownId)) throw new Error('Only the card-holder sets their tip');
         const c = db.cards.find((x) => x.table_id === tableId && x.crown_guest_id === crownId);
         if (c) c.tip_bps = tipBps;
       });
